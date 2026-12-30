@@ -8,7 +8,8 @@
 </p>
 
 <p align="center">
-  <a href="README.en.md">English</a> · <a href="#primeros-pasos">Primeros pasos</a> · <a href="#prueba-en-una-t4">Prueba en una T4</a> · <a href="docs/USO.md">Guía de uso</a> · <a href="docs/PLAN.md">Plan</a>
+  <a href="https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_x64-setup.exe">Windows x64</a> · <a href="https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_amd64.deb">Linux .deb</a> · <a href="https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_amd64.AppImage">Linux AppImage</a><br>
+  <a href="README.en.md">English</a> · <a href="#primeros-pasos">Descargar</a> · <a href="#prueba-en-una-t4">Prueba en una T4</a> · <a href="docs/USO.md">Guía de uso</a> · <a href="docs/PLAN.md">Plan</a>
 </p>
 
 <p align="center">
@@ -37,7 +38,20 @@ Elige una gráfica, un modelo y un límite de tiempo. Luntria prepara la máquin
 
 ## Primeros pasos
 
-Esta primera publicación incluye el **código fuente**. Necesitas Rust 1.95 o superior, Node.js 24 y los [requisitos de Tauri 2](https://v2.tauri.app/es/start/prerequisites/) para tu sistema. La versión de Windows funciona sin WSL. Las pruebas con una cuenta real se hicieron en Windows. En Linux se ha comprobado el arranque de una versión anterior.
+Descarga **un archivo para tu sistema**. Los tres paquetes son para procesadores x86-64.
+
+| Sistema | Descarga directa | Instalación |
+| --- | --- | --- |
+| Windows | [Instalador .exe](https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_x64-setup.exe) | Ejecuta el instalador. Funciona sin WSL. |
+| Ubuntu y derivados compatibles | [Paquete .deb](https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_amd64.deb) | Ejecuta `sudo apt install ./Luntria_0.1.7_amd64.deb` en la carpeta de descarga. |
+| Linux | [AppImage](https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_amd64.AppImage) | Usa `chmod +x Luntria_0.1.7_amd64.AppImage` y después `./Luntria_0.1.7_amd64.AppImage`. |
+
+Los paquetes se distribuyen sin firma de editor. Puedes comprobar la [huella SHA-256](https://github.com/Epimete0/luntria/releases/download/v0.1.7/SHA256SUMS.txt) con `Get-FileHash` en PowerShell o `sha256sum` en Linux. [Notas de la versión 0.1.7](https://github.com/Epimete0/luntria/releases/tag/v0.1.7).
+
+<details>
+<summary>Compilar desde el código fuente</summary>
+
+Necesitas Rust 1.95 o superior, Node.js 24 y los [requisitos de Tauri 2](https://v2.tauri.app/es/start/prerequisites/) para tu sistema.
 
 ```sh
 git clone https://github.com/Epimete0/luntria.git
@@ -45,6 +59,8 @@ cd luntria/app
 npm ci
 npm run tauri dev
 ```
+
+</details>
 
 ### Conecta tu cuenta una vez
 

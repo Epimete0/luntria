@@ -26,6 +26,14 @@ No se incluye, porque Colab lo prohíbe: juntar varias cuentas, compartir la má
 
 ## Estado al 30-12-2026
 
+### Luntria v0.1.7 · Instaladores para Windows y Linux
+
+[Descargas y huellas SHA-256](https://github.com/Epimete0/luntria/releases/tag/v0.1.7). Los tres paquetes x86-64 se generaron desde la misma revisión en entornos de GitHub Actions y se publicaron sin firma de editor. El proceso manual de empaquetado está en [packages.yml](../.github/workflows/packages.yml).
+
+- **Windows x64**. Se extrajeron el programa y el comando del instalador NSIS. Se comprobó que la aplicación abre con un perfil temporal y que `fragua --version` devuelve 0.1.7. Falta validar la actualización de una instalación previa.
+- **Linux amd64**. El paquete Debian y el AppImage se generaron en Ubuntu 22.04. Se probó el catálogo y se comprobó que los dos paquetes extraídos arrancan en una pantalla virtual, sin conectar una cuenta. Queda probar una sesión completa de Colab desde un escritorio Linux.
+- Se comprobaron las huellas de los tres archivos descargados desde la publicación. La prueba de visión en T4 que figura más abajo se hizo con el comando de Windows antes del cambio de nombre.
+
 ### Primera publicación de Luntria
 
 La aplicación de escritorio adopta el nombre Luntria y el icono de Orbi. El comando sigue siendo `fragua`, la carpeta de datos es `~/.fragua` y se mantiene el identificador interno de Tauri. La publicación incluye el código fuente y la presentación en español e inglés. Los instaladores antiguos pertenecen a Fragua y quedan fuera del repositorio.
@@ -40,7 +48,7 @@ La interfaz compiló con la nueva marca. Pasaron 52 pruebas de Rust, 51 del moto
 - Al cargar se prueba una foto. Si la visión falla o no cabe en la gráfica, el modelo queda listo sin ella en vez de fallar.
 - **Probado con un modelo real en el procesador** (llama.cpp b13801 y Qwen3.5 0.8B): distinguió un círculo rojo y un cuadrado azul en la misma conversación, y sacó un precio de un CSV adjunto. Con la parte de visión dañada cargó igual. Una foto grande ocupó 1.029 tokens; Fragua reserva 1.100.
 - Pasan 52 pruebas de Rust, 51 del motor, 18 de foto a STL y 35 de interfaz, y Clippy con los avisos como errores.
-- **Probado en la app instalada** en una carpeta temporal, con una máquina simulada: un PDF de dos páginas, un CSV de Excel y una foto arrastrada salieron bien en el mensaje, sin errores en la ventana. Desinstala sin tocar `~/.fragua`. `programa/` e `instaladores/` ya tienen la 0.1.7. Linux sigue en la 0.1.0.
+- **Probado en la app instalada** en una carpeta temporal, con una máquina simulada: un PDF de dos páginas, un CSV de Excel y una foto arrastrada salieron bien en el mensaje, sin errores en la ventana. Desinstala sin tocar `~/.fragua`. `programa/` e `instaladores/` ya tienen la 0.1.7. En esa prueba, Linux seguía en la 0.1.0.
 
 #### Quinta prueba real · Visión en T4, 30-12-2026
 
@@ -67,7 +75,7 @@ Queda probar el envío desde la ventana de escritorio a una T4 real, medir la re
 - La prueba usa el registro real de la T4; con el código de la 0.1.5 falla.
 - Cuatro pruebas dependían de la velocidad del equipo. Tres de interfaz pulsaban un botón aún desactivado y una de Rust daba 0,7 s para tres reintentos. La app no tenía ese problema.
 - Pasan 48 pruebas de Rust, 45 del motor, 18 de foto a STL y 30 de interfaz (dos veces, con el equipo compilando), y Clippy con los avisos como errores.
-- El instalador se probó en una carpeta temporal: instala, abre, cierra y desinstala sin tocar `~/.fragua`. `programa/` y `instaladores/` ya tienen la 0.1.6. Linux sigue en la 0.1.0.
+- El instalador se probó en una carpeta temporal: instala, abre, cierra y desinstala sin tocar `~/.fragua`. `programa/` y `instaladores/` ya tienen la 0.1.6. En esa prueba, Linux seguía en la 0.1.0.
 - La comprobación de memoria funcionó en la T4 real con la 0.1.7. La prueba figura arriba.
 
 ### Windows 0.1.5 · Apagado, consumo y rendimiento
@@ -92,7 +100,7 @@ La [revisión completa](REVISION-0.1.4.md) distingue los cambios recientes, las 
 - **`fragua cargar` y `fragua usar` ya no se rinden por un silencio.** Siguen preguntando cada 5 s hasta por 3 minutos (`status_in_course()` en `crates/core`), y avisan una vez con «La máquina no responde…», o `{"retrying": …}` en JSON. Si Google dice que la máquina ya no existe, terminan de inmediato. Si pasan los 3 minutos, el error recuerda que puede seguir gastando.
 - Se probó el comando completo contra una máquina falsa: muda 24 s y luego dos errores 502 a mitad de la carga. Avisó una vez y llegó a «listo». Cuando la máquina se apagó durante la carga, terminó con `machine_gone` a los pocos segundos. **Falta verlo en una T4 real.**
 - Pasan 31 pruebas de Rust, 35 del motor, 14 de foto a STL y 13 de interfaz, y Clippy con los avisos como errores.
-- El instalador `Fragua_0.1.4_x64-setup.exe` se instaló y se desinstaló sin dejar restos ni tocar `~/.fragua`. Sigue sin firma. La copia portátil de `programa/` y su comando también son la 0.1.4: abrió, mostró la pantalla inicial y se cerró con la X. Los paquetes de Linux siguen en 0.1.0.
+- El instalador `Fragua_0.1.4_x64-setup.exe` se instaló y se desinstaló sin dejar restos ni tocar `~/.fragua`. Sigue sin firma. La copia portátil de `programa/` y su comando también son la 0.1.4: abrió, mostró la pantalla inicial y se cerró con la X. En ese momento los paquetes de Linux seguían en 0.1.0.
 
 ### Windows 0.1.3 · Carga de modelos y respuesta
 
@@ -103,7 +111,7 @@ La [revisión completa](REVISION-0.1.4.md) distingue los cambios recientes, las 
 - La sesión de chat se prepara durante la carga y se reutiliza entre mensajes. Al continuar un chat ya resumido se evita volver a contar el historial completo si se mantiene el prefijo y el mismo límite. La interfaz reutiliza mensajes ya dibujados y agrupa los fragmentos de texto que llegan entre dos actualizaciones de pantalla.
 - La app muestra los tiempos de descarga e instalación, carga y preparación al abrir un chat vacío. Después de una respuesta distingue la espera hasta el primer texto de los tokens por segundo que informa el modelo.
 - Pasaron 30 pruebas de Rust, 34 del motor, 14 de foto a STL y 13 de interfaz. También pasaron Clippy con avisos tratados como errores y la compilación de producción. El simulador recorrió encendido, carga, respuesta y apagado. La consulta final devolvió cero máquinas.
-- Se abrió la copia portátil de Windows y se verificaron el selector de modelo, la opción de Drive y el estado apagado. Se generó el instalador x64 sin firma. Los paquetes de Linux siguen en 0.1.0.
+- Se abrió la copia portátil de Windows y se verificaron el selector de modelo, la opción de Drive y el estado apagado. Se generó el instalador x64 sin firma. En ese momento los paquetes de Linux seguían en 0.1.0.
 
 **Medición local con Qwen3 0.6B Q8_0 y llama.cpp b13801.** Se usó [la prueba de CPU](DESARROLLO.md#medir-la-carga-y-el-chat-en-cpu) en Ubuntu sobre WSL, con el modelo ya descargado. Se alternaron tres arranques de cada versión, con tres mensajes por arranque y un máximo de 48 tokens por respuesta.
 
@@ -127,7 +135,7 @@ La carga bajó aproximadamente a la mitad. El tiempo al primer texto del conjunt
 - Ese modelo es diminuto y su resumen pierde detalles: guardó entre 4 y 7 de 10 datos, y olvidó la fecha de entrega las tres veces. Con Qwen3.5 9B conserva bastante más: ver la cuarta prueba real.
 - El instalador de Windows se instaló, respondió con su versión y se desinstaló sin dejar restos ni tocar `~/.fragua`. La copia portátil de `programa/` también es la 0.1.2: abrió, mostró un chat resumido de ejemplo y se cerró con la X.
 
-**Windows 0.1.1**. Se abrió la versión portátil y reconoció la sesión existente. Mostró las gráficas disponibles, los modelos y el gasto aproximado con la máquina apagada. Se generó el instalador x64, sin firmar. Los paquetes de Linux siguen en 0.1.0.
+**Windows 0.1.1**. Se abrió la versión portátil y reconoció la sesión existente. Mostró las gráficas disponibles, los modelos y el gasto aproximado con la máquina apagada. Se generó el instalador x64, sin firmar. En ese momento los paquetes de Linux seguían en 0.1.0.
 
 Pasaron 25 pruebas de Rust, 21 del motor remoto, 14 de foto a STL y 8 de interfaz. Clippy y la compilación de la interfaz también pasaron. Las pruebas de encendido y chat de esta versión se hicieron con simuladores.
 
@@ -281,7 +289,8 @@ La espera no desapareció, solo se movió a la carga. Desde «Cargar modelo» ha
 - [x] Elegir el nombre Luntria y comprobar el nombre del repositorio en GitHub
 - [ ] Guía con imágenes para conseguir la llave de Google
 - [x] Publicar el código fuente en [GitHub](https://github.com/Epimete0/luntria)
-- [ ] Automatizar las pruebas en Windows y Linux
+- [x] Generar instaladores en Windows y Linux y probar el arranque en Linux desde GitHub Actions
+- [ ] Automatizar la batería completa de pruebas en Windows y Linux
 
 ## Riesgos abiertos
 

@@ -8,7 +8,8 @@
 </p>
 
 <p align="center">
-  <a href="README.md">Español</a> · <a href="#getting-started">Getting started</a> · <a href="#a-t4-in-practice">T4 results</a> · <a href="docs/USO.md">User guide (ES)</a> · <a href="docs/PLAN.md">Roadmap (ES)</a>
+  <a href="https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_x64-setup.exe">Windows x64</a> · <a href="https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_amd64.deb">Linux .deb</a> · <a href="https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_amd64.AppImage">Linux AppImage</a><br>
+  <a href="README.md">Español</a> · <a href="#getting-started">Download</a> · <a href="#a-t4-in-practice">T4 results</a> · <a href="docs/USO.md">User guide (ES)</a> · <a href="docs/PLAN.md">Roadmap (ES)</a>
 </p>
 
 <p align="center">
@@ -37,7 +38,20 @@ Pick a GPU, a model and a time limit. Luntria sets up the runtime, estimates you
 
 ## Getting started
 
-This first public release is **source only**. Install Rust 1.95 or newer, Node.js 24 and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your system. Windows runs without WSL. Live account tests ran on Windows. An earlier Linux build passed a startup check.
+Download **one file for your system**. All three packages target x86-64 processors.
+
+| System | Direct download | Installation |
+| --- | --- | --- |
+| Windows | [Windows installer](https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_x64-setup.exe) | Run the installer. No WSL required. |
+| Ubuntu and compatible distributions | [Debian package](https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_amd64.deb) | Run `sudo apt install ./Luntria_0.1.7_amd64.deb` in your download directory. |
+| Linux | [AppImage](https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_amd64.AppImage) | Run `chmod +x Luntria_0.1.7_amd64.AppImage`, then `./Luntria_0.1.7_amd64.AppImage`. |
+
+The packages are unsigned. Check the [SHA-256 digest](https://github.com/Epimete0/luntria/releases/download/v0.1.7/SHA256SUMS.txt) with `Get-FileHash` in PowerShell or `sha256sum` on Linux. [Release notes for 0.1.7](https://github.com/Epimete0/luntria/releases/tag/v0.1.7).
+
+<details>
+<summary>Build from source</summary>
+
+Install Rust 1.95 or newer, Node.js 24 and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your system.
 
 ```sh
 git clone https://github.com/Epimete0/luntria.git
@@ -45,6 +59,8 @@ cd luntria/app
 npm ci
 npm run tauri dev
 ```
+
+</details>
 
 ### Connect your account once
 
