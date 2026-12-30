@@ -1,0 +1,26 @@
+[package]
+name = "fragua-core"
+description = "Talks to the user's own Google Colab runtime: sign-in, power, models and chat."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+base64 = "0.22"
+fragua-secrets = { path = "../secrets" }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+sha2 = "0.10"
+time = { version = "0.3", features = ["parsing", "formatting"] }
+tokio-tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"] }
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+axum = { version = "0.8", features = ["ws"] }
+tempfile = "3"

@@ -1,0 +1,33 @@
+{
+  "name": "fragua-app",
+  "private": true,
+  "version": "0.1.7",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "test": "npm run build && node --test test/ui.mjs",
+    "tauri": "tauri",
+    "package": "node ../dev/package.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/chivo": "^5",
+    "@fontsource-variable/chivo-mono": "^5",
+    "@fontsource-variable/saira": "^5",
+    "@tauri-apps/api": "^2.13.0",
+    "pdfjs-dist": "6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^6.4.0",
+    "jsdom": "26.1.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

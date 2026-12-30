@@ -1,0 +1,121 @@
+name: Desktop packages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Build on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    env:
+      RUSTUP_TOOLCHAIN: 1.95.0
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_RELEASE_STRIP: debuginfo
+      CARGO_PROFILE_RELEASE_DEBUG: 0
+      FRAGUA_HOME: ${{ github.workspace }}/.fragua
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.18.0
+          package-manager-cache: false
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf libfuse2 xdg-utils xvfb xauth xdotool
+      - name: Prepare verified packaging tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          fetch() {
+            mkdir -p "$(dirname "$3")"
+            curl -fsSL --retry 3 -H 'Accept: application/octet-stream' "https://api.github.com/repos/$1/releases/assets/$2" -o "$3"
+            echo "$4  $3" | sha256sum -c -
+            chmod +x "$3"
+          }
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            tools="${XDG_CACHE_HOME:-$HOME/.cache}/tauri"
+            fetch tauri-apps/binary-releases 274691722 "$tools/AppRun-x86_64" f30140a43a0a59e46db21bdefdf749b9e9f2c6946e92afabbacf98b8ae73fb4f
+            fetch tauri-apps/binary-releases 576945544 "$tools/linuxdeploy-07333c6-x86_64/linuxdeploy-07333c6-x86_64.AppImage" 36a2d7e274d12e1050d0e9ecfe11d339ed54720b2bec464c286d53f8b07f5c62
+            fetch linuxdeploy/linuxdeploy-plugin-appimage 817812036 "$tools/linuxdeploy-plugin-appimage-x86_64/linuxdeploy-plugin-appimage.AppImage" 31e9f25d8f6169cd27cf443facf36232f95a47dd890b007adcda375cacc1b098
+          else
+            tools="$(cygpath -u "$LOCALAPPDATA")/tauri"
+            fetch tauri-apps/binary-releases 623832696 "$tools/nsis.zip" ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8
+            python -m zipfile -e "$tools/nsis.zip" "$tools"
+            fetch tauri-apps/nsis-tauri-utils 772686201 "$tools/plugin.zip" 83aede92017ac290a7f2bd606b01950cab2c0e88093d5f2dc9d2ae83bd94db96
+            python -m zipfile -e "$tools/plugin.zip" "$tools/NSIS-plugins/nsis_tauri_utils-0.6.1"
+          fi
+      - name: Install locked dependencies
+        shell: bash
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal
+          cargo fetch --locked --target "$(rustc -vV | sed -n 's/^host: //p' | tr -d '\r')"
+          npm ci --prefix app --ignore-scripts --no-fund --no-audit
+      - name: Package desktop app and CLI
+        working-directory: app
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            npm run package -- --bundles deb,appimage
+          else
+            npm run package -- --bundles nsis
+          fi
+          git diff --exit-code -- ../Cargo.lock package-lock.json
+      - name: Check Linux packages
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          dpkg-deb -x target/release/bundle/deb/*.deb "$RUNNER_TEMP/deb"
+          chmod +x target/release/bundle/appimage/*.AppImage
+          target/release/bundle/appimage/*.AppImage --appimage-extract > /dev/null
+          for prefix in "$RUNNER_TEMP/deb" squashfs-root; do
+            "$prefix/usr/bin/fragua" --version
+            "$prefix/usr/bin/fragua" --json modelos | grep 'qwen3.5-9b' > /dev/null || exit 1
+            test -x "$prefix/usr/bin/fragua-app" || test -x "$prefix/usr/bin/luntria"
+          done
+          test -x squashfs-root/AppRun
+      - name: Check Windows CLI
+        if: runner.os == 'Windows'
+        run: |
+          target/release/fragua.exe --version
+          if (!(target/release/fragua.exe --json modelos | Select-String 'qwen3.5-9b')) { throw 'Catalog missing' }
+      - name: Archive packages for review
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: luntria-${{ runner.os }}-x64
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+          path: |
+            target/release/bundle/nsis/*-setup.exe
+            target/release/bundle/deb/*.deb
+            target/release/bundle/appimage/*.AppImage
+      - name: Launch both Linux packages on a virtual display
+        if: runner.os == 'Linux'
+        env:
+          WEBKIT_DISABLE_DMABUF_RENDERER: '1'
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          desktop=$(find "$RUNNER_TEMP/deb/usr/bin" -maxdepth 1 -type f ! -name fragua | head -1)
+          for app in "$desktop" "$PWD/squashfs-root/AppRun"; do
+            xvfb-run -a bash -ec '
+              "$1" &
+              pid=$!
+              trap "kill $pid 2>/dev/null || true" EXIT
+              timeout 30 xdotool search --sync --onlyvisible --name "^Luntria$"
+              sleep 2
+              kill -0 "$pid"
+            ' _ "$app"
+          done

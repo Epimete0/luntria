@@ -1,0 +1,272 @@
+{
+ "id": "foto-a-stl",
+ "version": "1",
+ "memory": 15,
+ "minutes": 25,
+ "accept": [
+  "jpg",
+  "jpeg",
+  "png",
+  "webp"
+ ],
+ "result": "pieza.stl",
+ "options": [
+  {
+   "id": "height_mm",
+   "min": 10,
+   "max": 400,
+   "default": 80,
+   "es": "Alto en milímetros",
+   "en": "Height in millimetres"
+  },
+  {
+   "id": "attempt",
+   "min": 1,
+   "max": 99,
+   "default": 1,
+   "es": "Intento: cámbialo si no te gusta la forma",
+   "en": "Attempt: change it if you do not like the shape"
+  },
+  {
+   "id": "flat",
+   "default": true,
+   "es": "Cortar la base para que quede plana",
+   "en": "Cut the base so that it sits flat"
+  }
+ ],
+ "es": {
+  "name": "Foto a STL",
+  "about": "Convierte la foto de un objeto en una pieza cerrada, lista para imprimir en 3D. La parte que no se ve en la foto, la imagina.",
+  "steps": {
+   "cut": "Recortando el objeto…",
+   "open": "Abriendo el modelo…",
+   "shape": "Dando forma…",
+   "surface": "Sacando la superficie…",
+   "solid": "Cerrando y midiendo la pieza…"
+  },
+  "errors": {
+   "no_object": "No se distingue un objeto en la foto. Prueba con uno solo, completo y con buena luz.",
+   "no_shape": "No salió una forma sólida. Cambia el número de intento o usa otra foto."
+  },
+  "notes": {
+   "turned": "La foto estaba inclinada: la pieza se asentó sobre su cara más plana.",
+   "parts": "Trae partes sueltas: revisa en tu laminador que todas queden apoyadas.",
+   "thin": "Tiene zonas de menos de 0,8 mm que pueden no imprimirse. Hazla más grande.",
+   "base": "Se apoya en muy poca superficie: usa soportes o un borde de adherencia."
+  }
+ },
+ "en": {
+  "name": "Photo to STL",
+  "about": "Turns the photo of an object into a closed piece, ready for 3D printing. What the photo does not show, it imagines.",
+  "steps": {
+   "cut": "Cutting out the object…",
+   "open": "Opening the model…",
+   "shape": "Shaping…",
+   "surface": "Getting the surface…",
+   "solid": "Closing and measuring the piece…"
+  },
+  "errors": {
+   "no_object": "There is no clear object in the photo. Try a single one, whole and well lit.",
+   "no_shape": "It did not come out solid. Change the attempt number or use another photo."
+  },
+  "notes": {
+   "turned": "The photo was tilted: the piece was set down on its flattest side.",
+   "parts": "It has loose parts: check in your slicer that all of them touch the bed.",
+   "thin": "Some areas are under 0.8 mm and may not print. Make it bigger.",
+   "base": "It stands on very little surface: use supports or a brim."
+  }
+ },
+ "license": "TripoSG (MIT), BiRefNet (MIT), DINOv2 (Apache 2.0), manifold3d (Apache 2.0), trimesh y jaxtyping (MIT)",
+ "packages": [
+  {
+   "name": "manifold3d==4.0.0",
+   "sha256": [
+    "a254da59383757433c932aada68a3b016495678eeb86d428f287189fefbc6db4",
+    "c1e75f6692936a4a96a6f875c2d5ed230ea1327cfa9700249ccec944dc0a7a74",
+    "2f635befae1642256c228ed7a71017e968c80d58adb9acaf61e2a6ef043d89f6"
+   ]
+  },
+  {
+   "name": "trimesh==5.2.6",
+   "sha256": [
+    "157a7a72b69928e3664e308635e9ab70cd494fa49d6dbaab8882b6d1e65a7ae4"
+   ]
+  },
+  {
+   "name": "jaxtyping==0.3.11",
+   "sha256": [
+    "8a4bedc4e3f963fa82df41bd13c7ebc2bad925601eb48614c65798f21329d4e3"
+   ]
+  },
+  {
+   "name": "wadler-lindig==0.1.8",
+   "sha256": [
+    "8671e8c98449ae3f4e4ba720eccd63a502b3983042f8d112b49a9c6be49e8d92"
+   ]
+  }
+ ],
+ "files": [
+  {
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSG/a2fce33522cebc080247ad35ab811aeeedc19581/triposg/inference_utils.py",
+   "path": "source/triposg/inference_utils.py",
+   "bytes": 9347,
+   "sha256": "ae2d7666cad979fc0673d755b3099a558bbfdafee1db504f9730c2b04d16972f"
+  },
+  {
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSG/a2fce33522cebc080247ad35ab811aeeedc19581/triposg/models/attention_processor.py",
+   "path": "source/triposg/models/attention_processor.py",
+   "bytes": 10408,
+   "sha256": "0c4eafb4584ce863834e63f4a05af935476b1a1b925c3ca1fb83a26cfb083ebb"
+  },
+  {
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSG/a2fce33522cebc080247ad35ab811aeeedc19581/triposg/models/embeddings.py",
+   "path": "source/triposg/models/embeddings.py",
+   "bytes": 3443,
+   "sha256": "fd5ef3792bf1620b0f41a0001e229f39eb91f6d7ea3b4a25a828e5c9e004e343"
+  },
+  {
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSG/a2fce33522cebc080247ad35ab811aeeedc19581/triposg/models/autoencoders/__init__.py",
+   "path": "source/triposg/models/autoencoders/__init__.py",
+   "bytes": 52,
+   "sha256": "9b698430cfcbe6389bc751d743578a87579cc97c8ac4effd5e062726e8e45087"
+  },
+  {
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSG/a2fce33522cebc080247ad35ab811aeeedc19581/triposg/models/autoencoders/autoencoder_kl_triposg.py",
+   "path": "source/triposg/models/autoencoders/autoencoder_kl_triposg.py",
+   "bytes": 19120,
+   "sha256": "4e1c1f4bd9477fd8ae6c9b0cfcd7f2404c37b53d2e9f98eb0082093d120af045"
+  },
+  {
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSG/a2fce33522cebc080247ad35ab811aeeedc19581/triposg/models/autoencoders/vae.py",
+   "path": "source/triposg/models/autoencoders/vae.py",
+   "bytes": 2359,
+   "sha256": "309195e744d71b349e0fd450b17a065172daac693afa43e22865231b25590dab"
+  },
+  {
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSG/a2fce33522cebc080247ad35ab811aeeedc19581/triposg/models/transformers/__init__.py",
+   "path": "source/triposg/models/transformers/__init__.py",
+   "bytes": 2332,
+   "sha256": "0d6648bc1e3d115805f42ff5512b33f793429cc1c84155fb81af496b17de3b4c"
+  },
+  {
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSG/a2fce33522cebc080247ad35ab811aeeedc19581/triposg/models/transformers/modeling_outputs.py",
+   "path": "source/triposg/models/transformers/modeling_outputs.py",
+   "bytes": 123,
+   "sha256": "a73a4375f2341af4a3cbfddb67204bae81ebd53e6e8f4f951064879bbc68eee4"
+  },
+  {
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSG/a2fce33522cebc080247ad35ab811aeeedc19581/triposg/models/transformers/triposg_transformer.py",
+   "path": "source/triposg/models/transformers/triposg_transformer.py",
+   "bytes": 28173,
+   "sha256": "ddb495c3d89e222364e7c3a4b906847c9109067361b9ee7bdcdaf7923cf2810b"
+  },
+  {
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSG/a2fce33522cebc080247ad35ab811aeeedc19581/triposg/pipelines/pipeline_triposg.py",
+   "path": "source/triposg/pipelines/pipeline_triposg.py",
+   "bytes": 12418,
+   "sha256": "d2f978343716fdca98083808e95bf5844fdbcb6eb00702686e83c52150817ae4"
+  },
+  {
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSG/a2fce33522cebc080247ad35ab811aeeedc19581/triposg/pipelines/pipeline_triposg_output.py",
+   "path": "source/triposg/pipelines/pipeline_triposg_output.py",
+   "bytes": 336,
+   "sha256": "d734812a9a87e6901c29c20dbd07201c75666f0e33a39d4dcd0df5d8036f8d54"
+  },
+  {
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSG/a2fce33522cebc080247ad35ab811aeeedc19581/triposg/pipelines/pipeline_utils.py",
+   "path": "source/triposg/pipelines/pipeline_utils.py",
+   "bytes": 3288,
+   "sha256": "855679afdf32b9ee03e225dca423b379be7b3786b9669df6a20ba0b79a240945"
+  },
+  {
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSG/a2fce33522cebc080247ad35ab811aeeedc19581/triposg/schedulers/__init__.py",
+   "path": "source/triposg/schedulers/__init__.py",
+   "bytes": 142,
+   "sha256": "5559c9e43858b003dbfc86ac178ae0c84c2c2d834238c5af1f1843a2a64dbdcb"
+  },
+  {
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSG/a2fce33522cebc080247ad35ab811aeeedc19581/triposg/schedulers/scheduling_rectified_flow.py",
+   "path": "source/triposg/schedulers/scheduling_rectified_flow.py",
+   "bytes": 12255,
+   "sha256": "6edaa6f5bccbf99d11c2e5ab81fbf9c319dd0dc2f3b89235d3fd43a606a401f7"
+  },
+  {
+   "url": "https://raw.githubusercontent.com/VAST-AI-Research/TripoSG/a2fce33522cebc080247ad35ab811aeeedc19581/triposg/utils/typing.py",
+   "path": "source/triposg/utils/typing.py",
+   "bytes": 1840,
+   "sha256": "1590ae0dbc24ca00af594899ce487aeb7df290017fdfd8e17d67086d1ca34625"
+  },
+  {
+   "url": "https://huggingface.co/VAST-AI/TripoSG/resolve/2c1c516d22d58db486a058d98d31bb6177344e06/feature_extractor_dinov2/preprocessor_config.json",
+   "path": "weights/feature_extractor_dinov2/preprocessor_config.json",
+   "bytes": 436,
+   "sha256": "14e780d86fa1861f8751f868d7f45425b5feb55c38ca26f152ca5097ab30f828"
+  },
+  {
+   "url": "https://huggingface.co/VAST-AI/TripoSG/resolve/2c1c516d22d58db486a058d98d31bb6177344e06/image_encoder_dinov2/config.json",
+   "path": "weights/image_encoder_dinov2/config.json",
+   "bytes": 1104,
+   "sha256": "8ed81b0d5ffd2c8b2cecd7dc1326d3eefa409bc9d525537b6b2a3c70a992fd02"
+  },
+  {
+   "url": "https://huggingface.co/VAST-AI/TripoSG/resolve/2c1c516d22d58db486a058d98d31bb6177344e06/image_encoder_dinov2/model.safetensors",
+   "path": "weights/image_encoder_dinov2/model.safetensors",
+   "bytes": 1217522888,
+   "sha256": "399fba97a95f22c36834418bc69373364a99af3a1153da1c0fb31db567c92e23"
+  },
+  {
+   "url": "https://huggingface.co/VAST-AI/TripoSG/resolve/2c1c516d22d58db486a058d98d31bb6177344e06/model_index.json",
+   "path": "weights/model_index.json",
+   "bytes": 525,
+   "sha256": "750af638d10fc67a5f43d19ef0a0d1d3d446174e24b73bddd0a49226016c80c2"
+  },
+  {
+   "url": "https://huggingface.co/VAST-AI/TripoSG/resolve/2c1c516d22d58db486a058d98d31bb6177344e06/scheduler/scheduler_config.json",
+   "path": "weights/scheduler/scheduler_config.json",
+   "bytes": 158,
+   "sha256": "ea7c9b4d502dcaba97cd85291cfd7dbd3c6c82cbc4c775af5c6d9224864279c9"
+  },
+  {
+   "url": "https://huggingface.co/VAST-AI/TripoSG/resolve/2c1c516d22d58db486a058d98d31bb6177344e06/transformer/config.json",
+   "path": "weights/transformer/config.json",
+   "bytes": 191,
+   "sha256": "54ad779e68f9bc7303122cdf291f6db48dec7c67e41d28c05ac359daf914128a"
+  },
+  {
+   "url": "https://huggingface.co/VAST-AI/TripoSG/resolve/2c1c516d22d58db486a058d98d31bb6177344e06/transformer/diffusion_pytorch_model.safetensors",
+   "path": "weights/transformer/diffusion_pytorch_model.safetensors",
+   "bytes": 5758280104,
+   "sha256": "9192b5923f7b605b394192809aa2ceb73bf0f4009674d8e3b999b45bb97d4bf2"
+  },
+  {
+   "url": "https://huggingface.co/VAST-AI/TripoSG/resolve/2c1c516d22d58db486a058d98d31bb6177344e06/vae/config.json",
+   "path": "weights/vae/config.json",
+   "bytes": 335,
+   "sha256": "2fb6ba9b364d42c9681879dca0f7edcb978f2db974a1ca4b15d28f9b15a5baed"
+  },
+  {
+   "url": "https://huggingface.co/VAST-AI/TripoSG/resolve/2c1c516d22d58db486a058d98d31bb6177344e06/vae/diffusion_pytorch_model.safetensors",
+   "path": "weights/vae/diffusion_pytorch_model.safetensors",
+   "bytes": 970685468,
+   "sha256": "a2e667c24927a5a35e5f19fcb4c75890e9399aa966b6db8131d7df733a750c8b"
+  },
+  {
+   "url": "https://huggingface.co/ZhengPeng7/BiRefNet_lite/resolve/2ae66b9b0d60c56f52edeb37328a1fa5e425bfcc/birefnet.py",
+   "path": "cut/birefnet.py",
+   "bytes": 92134,
+   "sha256": "af8568b5be406bf4d2a68a7ed6d72e40f73b37a1fb6fc9ebd71b5b3cbcd069c9"
+  },
+  {
+   "url": "https://huggingface.co/ZhengPeng7/BiRefNet_lite/resolve/2ae66b9b0d60c56f52edeb37328a1fa5e425bfcc/BiRefNet_config.py",
+   "path": "cut/BiRefNet_config.py",
+   "bytes": 298,
+   "sha256": "e7b8c2a74f6cea6a59553d517f71d47f2c1d90e670a13416af17c25fe2f3dc52"
+  },
+  {
+   "url": "https://huggingface.co/ZhengPeng7/BiRefNet_lite/resolve/2ae66b9b0d60c56f52edeb37328a1fa5e425bfcc/model.safetensors",
+   "path": "cut/model.safetensors",
+   "bytes": 177634392,
+   "sha256": "4417d89795250e698c3cb0ae8df15743810065f646f48a694fdfa7ca052d0815"
+  }
+ ]
+}

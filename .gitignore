@@ -1,0 +1,28 @@
+target/
+node_modules/
+dist/
+/app/src-tauri/gen/schemas/
+programa/
+app/src-tauri/bin/
+instaladores/
+piezas-de-prueba/
+__pycache__/
+*.pyc
+
+# Local credentials and private runtime data
+.env
+.env.*
+!.env.example
+.fragua/
+client.json
+client_secret*.json
+session.json
+*.pem
+*.key
+*.pfx
+
+# Historical screenshots of the local development machine
+/docs/pantalla-*.png
+
+# Private project notes
+[Oo][Nn][YyIi][Xx]*.[Mm][Dd]
