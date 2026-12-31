@@ -24,6 +24,7 @@ struct World {
     scope: Option<String>,
     refused: bool,
     refreshes: u32,
+    executions: usize,
     create_error: Option<Value>,
     no_guard: bool,
     guard_failed: bool,
@@ -174,10 +175,12 @@ async fn kernel(mut s: WebSocket, w: W) {
     let Some(Ok(Message::Text(t))) = s.recv().await else { return };
     let ask: Value = serde_json::from_str(&t).unwrap();
     let code = ask["content"]["code"].as_str().unwrap();
+    w.lock().unwrap().executions += 1;
     let (hang, no_guard) = { let w = w.lock().unwrap(); (w.hang, w.no_guard) };
     let bare = w.lock().unwrap().bare && code.contains("\"status\"");
     let out: Vec<String> = if code.contains("\"guard\"") {
         let mut w = w.lock().unwrap();
+        assert!(code.contains("script.write(base64.b64decode("));
         w.guard = Some(arg(code, "guard"));
         w.bare = false;
         w.missing_timer = no_guard;
@@ -360,6 +363,7 @@ async fn from_sign_in_to_answer_to_power_off() {
     let m = f.power_on(&t4(), &Limits::default(), &never).await.unwrap();
     assert!(m.ours());
     assert_eq!(w.lock().unwrap().refreshes, 1, "one refresh is enough for every call");
+    assert_eq!(w.lock().unwrap().executions, 1, "install and guard share one request");
 
     let turns = hola();
     let mut got = vec![];

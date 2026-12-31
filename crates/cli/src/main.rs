@@ -405,7 +405,8 @@ async fn run(a: &Args) -> Result<()> {
             let s = Box::pin(follow(&f, &m, a.json, Expected::Model(&model.id, load_id.as_deref()))).await?;
             if !a.json {
                 if let (Some(d), Some(l), Some(w)) = (s.download_seconds, s.load_seconds, s.warm_seconds) {
-                    out(format!("Descarga e instalación {d:.1} s · Carga {l:.1} s · Preparación {w:.1} s"));
+                    let vision = s.vision_seconds.map(|v| format!(" (incluye {v:.1} s de prueba de visión)")).unwrap_or_default();
+                    out(format!("Descarga e instalación {d:.1} s · Carga {l:.1} s{vision} · Preparación {w:.1} s"));
                 }
                 match s.drive.as_deref() {
                     Some("unavailable") => out("Drive no está montado en Colab."),

@@ -212,7 +212,7 @@ class Engine(unittest.TestCase):
                 stdout.write(real.encode())
                 return process
             with self.subTest(after=after), mock.patch.multiple(
-                    engine, gpu=card, healthy=lambda: True, install=lambda _: ("home", []), fetch=download,
+                    engine, gpu=card, healthy=lambda: True, install=lambda *_: ("home", []), fetch=download,
                     warm=lambda *_: None), mock.patch("subprocess.Popen", start), \
                     mock.patch("subprocess.check_output", return_value="\n"):
                 engine.work()
@@ -221,6 +221,138 @@ class Engine(unittest.TestCase):
                 self.assertEqual(process.terminate.called, stage == "failed", state)
                 if stage == "failed":
                     self.assertIn("using the GPU", state["detail"])
+
+    @mock.patch("platform.system", return_value="Linux")
+    @mock.patch("platform.machine", return_value="x86_64")
+    def test_select_by_capability_and_keep_cache_keys_separate(self, *_):
+        device = "Tesla T4, 570.0, 7.5"
+        pin = ("engine-1", "native.tar.gz", SHA)
+        with mock.patch.object(engine, "NATIVE", {"7.5": pin}), mock.patch("subprocess.check_output", return_value=device):
+            for other in ("", "T4", "T4, 570.0, N/A", device + "\n" + device, "L4, 570.0, 8.9"):
+                self.assertIsNone(engine.native_build(other))
+            slot = engine.cuda_slot()
+            self.assertEqual(slot["native"], "7.5")
+            with mock.patch.object(engine, "NATIVE", {}):
+                self.assertEqual(engine.cuda_slot(), slot["standard"])
+            self.assertNotEqual(slot["key"], slot["standard"]["key"])
+            with mock.patch("subprocess.check_output", return_value=device.replace("570", "580")):
+                self.assertNotEqual(engine.cuda_slot()["key"], slot["key"])
+            with mock.patch.dict(engine.NATIVE, {"7.5": ("engine-2", pin[1], "a" * 64)}):
+                self.assertNotEqual(engine.cuda_slot()["key"], slot["key"])
+            with mock.patch.dict(engine.NATIVE, {"7.5": ("engine-2", pin[1], "")}):
+                self.assertIsNone(engine.native_build(device))
+
+    def test_native_archive_integrity_and_local_runtime(self):
+        import tarfile
+        original = engine.urllib.request.urlopen
+        root = Path(engine.ROOT)
+        with mock.patch.multiple(engine, CUDA_DIRS=(engine.ROOT,), CUDA_LIBS={"lib.so": (len(BODY), SHA)}):
+            lib = root / "lib.so"
+            lib.write_bytes(BODY)
+            self.assertTrue(engine.local_cuda(root / "snapshot"))
+            lib.write_bytes(BODY[::-1])
+            self.assertEqual((root / "snapshot" / "lib.so").read_bytes(), BODY)
+            self.assertFalse(engine.local_cuda(root / "invalid"))
+            self.assertFalse((root / "invalid").exists())
+        with mock.patch.object(engine, "NATIVE", {"7.5": ("engine-r1", "native.tar.gz", "0" * 64)}), \
+                mock.patch.object(engine, "runtime", return_value=[]), \
+                mock.patch("urllib.request.urlopen", side_effect=lambda *a, **kw: original(self.url, **kw)), \
+                mock.patch.object(tarfile, "open") as extract:
+            with self.assertRaisesRegex(RuntimeError, "checksum"):
+                engine.install("7.5", {})
+            extract.assert_not_called()
+            self.assertFalse((root / "native.tar.gz.part").exists())
+
+    def test_preview_verifies_the_exact_archive_before_install_and_reuses_it(self):
+        import tarfile
+        root = Path(engine.ROOT)
+        engine.write(root / "cuda.json", dict(folder=str(root)))
+        data = io.BytesIO()
+        with tarfile.open(fileobj=data, mode="w:gz") as archive:
+            file = tarfile.TarInfo("llama-server")
+            file.mode = 0o755
+            file.size = 6
+            archive.addfile(file, io.BytesIO(b"server"))
+        blob = data.getvalue()
+        sha = hashlib.sha256(blob).hexdigest()
+        engine.write(root / "preview.json", dict(sha256=sha, chunks=2))
+        (root / "preview0").write_bytes(blob[:5])
+        (root / "preview1").write_bytes(b"changed")
+        with mock.patch.multiple(engine, NATIVE={"7.5": ["local", "test.tar.gz", sha]}, runtime=lambda _: []), \
+                mock.patch.object(engine, "fetch") as network:
+            with self.assertRaisesRegex(RuntimeError, "checksum"):
+                engine.install("7.5", {})
+            self.assertFalse((root / ("native-" + sha)).exists())
+            (root / "preview1").write_bytes(blob[5:])
+            stats = {}
+            home, _ = engine.install("7.5", stats)
+            self.assertEqual((Path(home) / "llama-server").read_bytes(), b"server")
+            self.assertEqual(stats["engine"]["archive_bytes"], len(blob))
+            self.assertEqual(stats["engine"]["source"], "preview")
+            self.assertIn("extract_seconds", stats["engine"])
+            self.assertEqual(engine.install("7.5", stats)[0], home)
+            self.assertEqual(stats["engine"]["source"], "machine")
+            network.assert_not_called()
+
+    def test_native_and_fallback_keep_external_shards_quantization_and_vision(self):
+        root = Path(engine.ROOT)
+        model = dict(id="external", file="Q5/a-00001-of-00002.gguf", repo="author/future", revision="abc",
+                     sha256=SHA, context=4096, more=[dict(file="Q5/a-00002-of-00002.gguf", sha256=SHA)],
+                     eyes=dict(file="mmproj.gguf", sha256=SHA), load_id="same")
+        engine.write(root / "model.json", model)
+        for failure in (None, "install", "launch", "vision", "warm", "cancel"):
+            slot = dict(native="7.5", folder=str(root / "fast"), key="1" * 64,
+                        standard=dict(folder=str(root / "standard"), key="2" * 64))
+            engine.write(root / "cuda.json", slot)
+            calls, commands, servers, files = [], [], [], []
+
+            def install(target, stats):
+                calls.append(target)
+                if target == "7.5" and failure == "install":
+                    raise RuntimeError("checksum")
+                return target, []
+
+            def start(cmd, **kw):
+                commands.append(cmd)
+                if failure == "launch" and len(commands) == 1:
+                    raise OSError("incompatible")
+                p = mock.Mock(pid=42, poll=lambda: None)
+                servers.append(p)
+                return p
+
+            def warm(p, gpu, photo=False):
+                if failure == "cancel":
+                    raise KeyboardInterrupt
+                if len(commands) == 1 and failure == ("vision" if photo else "warm"):
+                    raise RuntimeError("unsupported")
+
+            with self.subTest(failure=failure), mock.patch.multiple(
+                    engine, NATIVE={"7.5": ("r1", "native.tar.gz", SHA)}, hardware=lambda _: "gpu",
+                    install=install, healthy=lambda: True, gpu_active=lambda _: True, warm=warm,
+                    fetch=lambda url, *_: files.append(url)), mock.patch("subprocess.Popen", start):
+                if failure == "cancel":
+                    with self.assertRaises(KeyboardInterrupt):
+                        engine.work()
+                    servers[0].terminate.assert_called_once()
+                    self.assertEqual(calls, ["7.5"])
+                    continue
+                engine.work()
+                state = engine.read(engine.STATE, {})
+                self.assertEqual(state["stage"], "ready", state)
+                self.assertEqual(calls, ["7.5", "gpu"] if failure else ["7.5"])
+                self.assertTrue(state["sees"])
+                self.assertEqual(state["load_id"], "same")
+                self.assertEqual(len(files), 3)
+                self.assertEqual(len(state["startup"]["parts"]), 3)
+                self.assertEqual(len(state["startup"]["attempts"]), len(calls))
+                self.assertEqual(state["startup"].get("fallback"), "launch" if failure in ("vision", "warm") else failure)
+                for cmd in commands:
+                    self.assertEqual(cmd[1:], commands[-1][1:])
+                    self.assertIn("--mmproj", cmd)
+                    self.assertIn("-ngl", cmd)
+                    self.assertIn("Q5%2Fa-00001", cmd[2])
+                if failure in ("vision", "warm"):
+                    servers[0].terminate.assert_called_once()
 
     def test_driver_cache_and_bad_archives(self):
         import zipfile
@@ -271,7 +403,7 @@ class Engine(unittest.TestCase):
             Path(path).parent.mkdir(parents=True, exist_ok=True)
             Path(path).write_bytes(BODY)
         download = mock.Mock(side_effect=fetch)
-        with mock.patch.multiple(engine, DRIVE=self.dir.name, install=lambda _: ("home", []),
+        with mock.patch.multiple(engine, DRIVE=self.dir.name, install=lambda *_: ("home", []),
                                  fetch=download, warm=lambda *_: None, healthy=lambda: True, gpu=dict), \
                 mock.patch("subprocess.Popen", return_value=mock.Mock(pid=42, poll=lambda: None)):
             local = root / "models" / "abc" / "m.gguf"
@@ -591,11 +723,13 @@ class Engine(unittest.TestCase):
                 if photo and case == "no room for a photo":
                     raise RuntimeError("out of memory")
             with self.subTest(case), mock.patch.multiple(
-                    engine, gpu=dict, healthy=lambda: True, install=lambda _: ("home", []), warm=warm,
+                    engine, gpu=dict, healthy=lambda: True, install=lambda *_: ("home", []), warm=warm,
                     fetch=lambda url, *_: got.append(url.rsplit("/", 1)[1])), mock.patch("subprocess.Popen", start):
                 engine.work()
                 state = engine.read(engine.STATE, {})
                 self.assertEqual((state["stage"], state["sees"], len(ran)), ("ready", sees, starts), state)
+                self.assertEqual("vision_seconds" in state, case != "does not start")
+                self.assertLessEqual(state.get("vision_seconds", 0), state["load_seconds"])
                 self.assertEqual(got, ["m.gguf", "mmproj.gguf"])
                 self.assertTrue(ran[0][-1].endswith("mmproj.gguf"))
                 self.assertEqual("--mmproj" in ran[-1], sees)
@@ -790,7 +924,7 @@ class Engine(unittest.TestCase):
         def run(cmd, **_):
             ran.append(cmd)
             raise RuntimeError("enough")
-        with mock.patch.multiple(engine, fetch=fetch, install=lambda _: ("home", []), gpu=dict), \
+        with mock.patch.multiple(engine, fetch=fetch, install=lambda *_: ("home", []), gpu=dict), \
                 mock.patch("subprocess.Popen", run):
             engine.work()
         name = "x-0000%d-of-00003.gguf"

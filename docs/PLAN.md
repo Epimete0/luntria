@@ -26,6 +26,21 @@ No se incluye, porque Colab lo prohíbe: juntar varias cuentas, compartir la má
 
 ## Estado al 30-12-2026
 
+### Descarga de pesos y persistencia
+
+- Se comprobaron los rangos HTTP de Qwen3.5 9B y su proyector con muestras desde el equipo. [Mediciones, fuentes y alternativas](DESCARGAS.md). Sin GPU ni Drive real en esta investigación. Los 6.884.261.664 bytes necesitarían unos 578 MB/s efectivos si se mantienen los demás tiempos del nativo. Incluso con los pesos ya disponibles, la instalación observada dejaría el arranque cerca de 99 s.
+- El [experimento local](../dev/bench_weights.py) compara cuatro estrategias con archivos sintéticos y verificación SHA-256. Seis trabajadores compartidos redujeron las peticiones previstas de 290 a 208 al usar bloques mayores en el proyector. La mejora simulada fue del 58,0 % con límite por conexión y del 2,3 % con ancho de banda compartido.
+- [Prueba real en CPU de Colab](DESCARGAS.md#comparación-con-archivos-completos-en-cpu-de-colab) con Qwen3.5 9B UD-Q4_K_XL y proyector F16 completos. HTTP actual tardó 87,673 s, HTTP optimizado 71,923 s y Xet 84,225 s más 2,803 s de preparación. Se comprobaron las seis huellas y el apagado. Una pasada por método, sin inferencia ni GPU. El proyector en paralelo ahorró tiempo, el GGUF solo no mejoró. Se mantiene la ruta habitual hasta repetir, medir recursos y comprobar el arranque completo. Drive real sigue pendiente.
+
+### Arranque y entorno precompilado en desarrollo
+
+- En la descarga Linux x64 CUDA 12.8 de llama.cpp b13801 se comprobó con `cuobjdump` que T4 y A100 disponen de PTX y carecen de binarios específicos. L4 ya tiene código nativo. El [análisis y la guía de compilación](MOTOR.md) detallan el alcance, el caso de G4 y la comparación en T4.
+- Se construyó un candidato de T4 de 32,01 MiB con 174 módulos nativos `sm_75` y sin PTX. Se verificaron la huella del archivo final, la revisión del servidor y la extracción en Linux. El servidor oficial pesa 233,47 MiB. Con CUDA incluida en la descarga, el conjunto pasaría de 800,31 a 598,85 MiB. Son tamaños de archivo, sin los pesos del modelo.
+- La selección del servidor usa la capacidad de cómputo y huellas incluidas en el cliente. Solo se activa el candidato local en modo de desarrollo con `FRAGUA_ENGINE_PREVIEW`. La ruta oficial conserva CPU y GPU. Se pueden evitar 594.379.598 bytes de descarga si hay tres bibliotecas de sistema idénticas, verificadas al copiarlas. Las dos T4 probadas descargaron CUDA.
+- `fragua --json cargar` conserva los tiempos anteriores y añade `startup` con los intentos de instalación, obtención y extracción del motor y CUDA, preparación de cada parte del modelo y tiempo de pared del trabajador. La visión sigue incluida en la carga. No se atribuye al JIT el tiempo de carga completo.
+- Se comprobó el arranque y el apagado en local con pruebas de Rust, Python y una integración con `dev/fake-colab.mjs`. Pasaron Clippy y la compilación web. Se simularon GGUF externos divididos, proyector, fallo de integridad, cancelación y regreso al servidor oficial. El vigilante dio de baja la máquina simulada al vencer el plazo original después de fallar los dos motores.
+- [Comparación en dos T4 reales](MOTOR.md#comparación-en-dos-t4-reales) con Qwen3.5 9B y visión en frío. Desde encender hasta listo se midieron 434,051 s con el oficial y 161,473 s con el nativo (62,8 % menos). Ambos acertaron la suma y reconocieron la foto. Se comprobó el apagado de cada máquina. Una muestra por motor, con subida privada del candidato. Faltan repeticiones, aislar JIT y medir la distribución. El GGUF solo ya superó los 60 s en ambas pruebas.
+
 ### Luntria v0.1.7 · Instaladores para Windows y Linux
 
 [Descargas y huellas SHA-256](https://github.com/Epimete0/luntria/releases/tag/v0.1.7). Los tres paquetes x86-64 se generaron desde la misma revisión en entornos de GitHub Actions y se publicaron sin firma de editor. El proceso manual de empaquetado está en [packages.yml](../.github/workflows/packages.yml).
@@ -261,7 +276,9 @@ La espera no desapareció, solo se movió a la carga. Desde «Cargar modelo» ha
 ### 2. Que sirva para el día a día
 - [x] Acortar la carga en CPU y comprobar en local el intercambio de la caché de compilación
 - [x] Medir con una T4 y Qwen3.5 9B la carga inicial sin caché y el primer texto con fotos desde el comando
-- [ ] Medir la reutilización de la caché CUDA en otra T4
+- [x] Medir la reutilización de la caché CUDA en otra T4
+- [x] Comparar el servidor oficial y el nativo en dos T4 nuevas con caché fría, texto y visión
+- [x] Comparar en CPU la descarga HTTP actual, la optimizada y Xet con SHA-256 y proyector
 - [x] Cualquier modelo GGUF de Hugging Face, además de la lista
 - [x] Guardar modelos en una carpeta de Drive ya montada cuando se solicita y comprobar las huellas en local
 - [ ] Comparar Drive real con la descarga directa y evaluar el montaje desde la app con permiso aparte

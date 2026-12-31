@@ -10,7 +10,37 @@ use serde_json::{json, Value};
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
+pub(crate) const PINS: &str = include_str!("../../../remote/engines.json");
 const SCRIPT: &str = include_str!("../../../remote/engine.py");
+
+/// Local builds need explicit opt-in. The path itself never leaves the client.
+pub(crate) fn preview_file() -> Option<std::path::PathBuf> {
+    if !cfg!(debug_assertions) {
+        return None;
+    }
+    let path = std::path::PathBuf::from(std::env::var_os("FRAGUA_ENGINE_PREVIEW")?);
+    (path.is_absolute() && path.to_str()?.ends_with(".tar.gz") && path.is_file()).then_some(path)
+}
+
+fn active_pins(preview: bool) -> String {
+    let mut pins: std::collections::BTreeMap<String, [String; 3]> = serde_json::from_str(PINS).unwrap_or_default();
+    pins.retain(|_, entry| entry[0] != "local" || preview);
+    json!(pins).to_string()
+}
+
+#[test]
+fn private_previews_require_opt_in_and_never_change_public_pins() {
+    let all: Value = serde_json::from_str(PINS).unwrap();
+    assert_eq!(serde_json::from_str::<Value>(&active_pins(true)).unwrap(), all);
+    let public: Value = serde_json::from_str(&active_pins(false)).unwrap();
+    for (key, entry) in all.as_object().unwrap() {
+        if entry[0] == "local" {
+            assert!(public.get(key).is_none());
+        } else {
+            assert_eq!(public[key], *entry);
+        }
+    }
+}
 /// Folder on the machine.
 const DIR: &str = "~/fragua";
 /// Lines of ours start with this; anything else the machine prints is ignored.
@@ -36,6 +66,39 @@ impl Default for Limits {
     }
 }
 
+/// The worker prepares the model and the engine concurrently. Durations overlap.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Startup {
+    pub weights_seconds: f64,
+    pub parts: Vec<PartTiming>,
+    pub attempts: Vec<InstallTiming>,
+    pub fallback: Option<String>,
+    pub ready_seconds: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PartTiming {
+    pub source: String,
+    pub seconds: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct InstallTiming {
+    pub build: Option<String>,
+    pub seconds: f64,
+    pub engine: Option<PackageTiming>,
+    pub runtime: Option<PackageTiming>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PackageTiming {
+    pub source: String,
+    pub archive_bytes: Option<u64>,
+    pub fetch_seconds: Option<f64>,
+    pub extract_seconds: Option<f64>,
+    pub verify_seconds: Option<f64>,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Status {
@@ -55,7 +118,11 @@ pub struct Status {
     pub gpu_used_mb: Option<u64>,
     pub gpu_total_mb: Option<u64>,
     pub download_seconds: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub startup: Option<Box<Startup>>,
     pub load_seconds: Option<f64>,
+    /// Included in load_seconds, even if the server ultimately falls back to text.
+    pub vision_seconds: Option<f64>,
     pub warm_seconds: Option<f64>,
     pub cuda_source: Option<String>,
     pub cuda_pending: bool,
@@ -149,7 +216,16 @@ async fn call(k: &Kernel, f: &str, arg: &Value, cancel: &CancellationToken, mut 
     let short = f == "chat" && arg["offset"].as_u64().unwrap_or_default() > 0;
     let arg = STANDARD.encode(arg.to_string());
     let fallback = if short { " if getattr(engine, 'SUPPORTS_OFFSETS', False) else engine.say(dict(error='full_history_required'))" } else { "" };
-    let code = format!("import os, sys\nd = os.path.expanduser({DIR:?})\nd in sys.path or sys.path.insert(0, d)\nimport engine; engine.call({f:?}, {arg:?}){fallback}");
+    // Install and start the guard in the same execution. A write error aborts before import.
+    let install = if f == "guard" {
+        // Serialize as data. The spawned worker must see the same pins as the control kernel.
+        let pins = STANDARD.encode(active_pins(preview_file().is_some()));
+        let body = STANDARD.encode(format!("ENGINE_PINS = '{pins}'\n{SCRIPT}"));
+        format!("import base64\nos.makedirs(d, exist_ok=True)\nwith open(d + '/engine.py', 'wb') as script:\n    script.write(base64.b64decode({body:?}))\nsys.modules.pop('engine', None)\n")
+    } else {
+        String::new()
+    };
+    let code = format!("import os, sys\nd = os.path.expanduser({DIR:?})\n{install}d in sys.path or sys.path.insert(0, d)\nimport engine; engine.call({f:?}, {arg:?}){fallback}");
     let mut problem = None;
     k.run(&code, Duration::from_secs(180), cancel, |l| {
         if let Some(v) = l.strip_prefix(MARK).and_then(|j| serde_json::from_str::<Value>(j).ok()) {
@@ -172,13 +248,7 @@ async fn call(k: &Kernel, f: &str, arg: &Value, cancel: &CancellationToken, mut 
 
 /// Puts the script on the machine and starts the guard that powers it off.
 pub async fn prepare(k: &Kernel, limits: &Limits, accelerator: &str, started_at: i64, repair: bool) -> Result<()> {
-    let body = STANDARD.encode(SCRIPT);
-    let code = format!(
-        "import base64, os, sys\nd = os.path.expanduser({DIR:?})\nos.makedirs(d, exist_ok=True)\n\
-         open(d + '/engine.py', 'wb').write(base64.b64decode({body:?}))\nsys.modules.pop('engine', None)"
-    );
     let never = CancellationToken::new();
-    k.run(&code, Duration::from_secs(60), &never, |_| {}).await?;
     let mut guarded = false;
     let mut options = json!(limits);
     options["accelerator"] = json!(accelerator);

@@ -6,6 +6,7 @@ server is on 127.0.0.1 and the app reaches it through the Jupyter connection.
 import base64, bisect, contextlib, glob, hashlib, http.client, json, os, queue, re, shutil, socket, subprocess, sys, tarfile, threading, time
 import urllib.error, urllib.request
 import math, struct, uuid, zipfile, zlib
+import platform, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 
@@ -27,6 +28,19 @@ BUILDS = {
     ],
     "cpu": [("llama-%s-bin-ubuntu-x64.tar.gz", "55a4deab44cd11f9543c1f081e48155137dcc11d4a887116a86aa85b0e85b48f")],
 }
+
+# Exact compute capability -> (Luntria release tag, archive, SHA-256).
+# Only promote tested builds. These pins never come from model metadata or a remote index.
+NATIVE = json.loads(base64.b64decode(globals().get("ENGINE_PINS", "e30=")))
+
+# Extracted from the verified b13801 cudart archive, not inferred from SONAMEs.
+CUDA_LIBS_ARCHIVE = "fda709b1c308855049a4e12a1dffc9a93e38605a0705c0ad082a8da0242f3128"
+CUDA_LIBS = {
+    "libcublasLt.so.12": (751775824, "974927b9af78cadc0412ea3ab296da791af02c2dd0de5a35b5f0fbb8dc5d0a4d"),
+    "libcublas.so.12": (116388640, "18a5df540d156e9aff0363776fefab7884b614f122847b51c3eb1da772048e5c"),
+    "libcudart.so.12": (728800, "c3a75b33af334a3486d197dbd1584a2985183ba4688d237a2be5f2f679329920"),
+}
+CUDA_DIRS = ("/usr/local/cuda-12.8/lib64", "/usr/local/cuda/lib64", "/usr/lib/x86_64-linux-gnu")
 
 
 def say(value):
@@ -135,6 +149,22 @@ def pieces(model):
     return [model] + (model.get("more") or []) + ([model["eyes"]] if model.get("eyes") else [])
 
 
+def native_build(device):
+    """An ambiguous device, missing pin or unsupported platform keeps the upstream build."""
+    fields = [x.strip() for x in device.split(",")]
+    if (len(fields) != 3 or not all(fields) or "\n" in device or not re.fullmatch(r"\d+(?:\.\d+)+", fields[1])
+            or platform.system() != "Linux" or platform.machine() != "x86_64"):
+        return None
+    entry = NATIVE.get(fields[2])
+    if (isinstance(entry, (tuple, list)) and len(entry) == 3
+            and all(isinstance(v, str) for v in entry)
+            and re.fullmatch(r"[a-zA-Z0-9_-]+", entry[0])
+            and re.fullmatch(r"[a-zA-Z0-9_-]+\.tar\.gz", entry[1])
+            and re.fullmatch(r"[a-f0-9]{64}", entry[2])):
+        return fields[2]
+    return None
+
+
 def cuda_slot():
     """Only the driver's compiled kernels belong here, never weights, prompts or account data."""
     try:
@@ -143,10 +173,18 @@ def cuda_slot():
             text=True, timeout=5).strip()
         if not device:
             return None
-        key = hashlib.sha256(json.dumps([device, TAG, BUILDS["gpu"]]).encode()).hexdigest()
-        folder = os.path.join(ROOT, "cuda", key)
-        os.makedirs(folder, exist_ok=True)
-        return {"key": key, "folder": folder}
+        def slot(builds):
+            key = hashlib.sha256(json.dumps([device, TAG, builds]).encode()).hexdigest()
+            folder = os.path.join(ROOT, "cuda", key)
+            os.makedirs(folder, exist_ok=True)
+            return {"key": key, "folder": folder}
+
+        # Preserve existing upstream cache keys, including when retrying a native launch.
+        standard = slot(BUILDS["gpu"])
+        cap = native_build(device)
+        if cap:
+            return dict(slot([NATIVE[cap], BUILDS["gpu"][1]]), native=cap, standard=standard)
+        return standard
     except (OSError, subprocess.SubprocessError):
         return None
 
@@ -264,14 +302,21 @@ def load(model):
             return
     stop()
     model = dict(model, load_id=uuid.uuid4().hex)
-    slot = cuda_slot()
+    slot = None if read(GUARD, {}).get("accelerator") == "NONE" else cuda_slot()
     write(os.path.join(ROOT, "cuda.json"), slot)
     write(STATE, {"stage": "installing", "model": model["id"], "load_id": model["load_id"]})
     write(os.path.join(ROOT, "model.json"), model)
     beat()
-    write(WORKER, detach(["work"]).pid)
     cached = slot and has_cuda(slot["folder"])
-    say({"loading": True, "load_id": model["load_id"], "cuda": None if cached else slot})
+    transfer = {"key": slot["key"], "folder": slot["folder"]} if slot and not cached else None
+    if slot and slot.get("native"):
+        release, _, digest = NATIVE[slot["native"]]
+        if release == "local" and not os.path.isdir(os.path.join(ROOT, "native-" + digest)):
+            with contextlib.suppress(OSError):
+                os.remove(os.path.join(slot["folder"], "preview.json"))
+            transfer = dict(key=slot["key"], folder=slot["folder"], preview=digest)
+    write(WORKER, detach(["work"]).pid)
+    say({"loading": True, "load_id": model["load_id"], "cuda": transfer})
 
 
 def status(_=None):
@@ -749,10 +794,10 @@ BLOCK = 8 << 20
 PARALLEL_AT = 256 << 20
 
 
-def ranges(url, start, total):
-    """Read at most three ranges ahead. Commit only a continuous, ordered prefix."""
+def ranges(url, start, total, *, block=None, window=3, pool=None):
+    """Commit only an ordered prefix. Offline benchmarks can share a bounded pool."""
     # Large model files otherwise incur hundreds of redirects and TLS handshakes.
-    block = BLOCK * (4 if total - start >= 1 << 30 else 1)
+    block = block or BLOCK * (4 if total - start >= 1 << 30 else 1)
     def read_range(begin):
         end = min(begin + block, total) - 1
         req = urllib.request.Request(url, headers={"User-Agent": "fragua", "Range": f"bytes={begin}-{end}"})
@@ -768,12 +813,13 @@ def ranges(url, start, total):
             e.close()
             raise OSError("range unavailable") from e
 
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    executor = ThreadPoolExecutor(max_workers=window) if pool is None else contextlib.nullcontext(pool)
+    with executor as workers:
         todo = iter(range(start, total, block))
         pending = []
         for begin in todo:
-            pending.append(pool.submit(read_range, begin))
-            if len(pending) == 3:
+            pending.append(workers.submit(read_range, begin))
+            if len(pending) == window:
                 yield pending.pop(0).result()
         for future in pending:
             yield future.result()
@@ -814,7 +860,7 @@ def verified(path, sha, local=False):
 def fetch(url, path, sha, stage=None, turn=0, of=1):
     """Downloads to `path`, going on from where it was, and checks it. It is the file `turn` of `of`."""
     if verified(path, sha, local=True):
-        return
+        return "machine"
     part = path + ".part"
     os.makedirs(os.path.dirname(path), exist_ok=True)
     h = hashlib.sha256()
@@ -826,7 +872,7 @@ def fetch(url, path, sha, stage=None, turn=0, of=1):
         if sha and h.hexdigest() == sha:
             os.replace(part, path)
             record_verified(path, sha)
-            return
+            return "partial"
     for attempt in range(5):
         have = os.path.getsize(part) if os.path.exists(part) else 0
         try:
@@ -886,31 +932,115 @@ def fetch(url, path, sha, stage=None, turn=0, of=1):
     os.replace(part, path)
     if sha:
         record_verified(path, sha)
+    return "network"
 
 
-def install(kind):
-    home = os.path.join(ROOT, "llama-%s-%s" % (TAG, kind))
-    if not os.path.exists(home):
-        new = home + ".new"
-        shutil.rmtree(new, ignore_errors=True)
-        def download(item):
-            name, sha = item
-            name = name % TAG
-            path = os.path.join(ROOT, name)
-            fetch("https://github.com/ggml-org/llama.cpp/releases/download/%s/%s" % (TAG, name), path, sha)
-            return path
-        # CUDA runtime and llama.cpp are independent. Extract in order into the same staging folder.
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            for path in pool.map(download, BUILDS[kind]):
-                with tarfile.open(path) as t:
-                    t.extractall(new, filter="data")
-                os.remove(path)
+def local_cuda(target):
+    """Snapshot only byte-identical libraries. Never load from a new system search path."""
+    for folder in CUDA_DIRS:
+        try:
+            paths = {name: os.path.realpath(os.path.join(folder, name)) for name in CUDA_LIBS}
+            if not all(os.path.getsize(paths[name]) == size for name, (size, _) in CUDA_LIBS.items()):
+                continue
+            new = tempfile.mkdtemp(dir=ROOT)
+            try:
+                if all(verified_copy(paths[name], os.path.join(new, name), sha) for name, (_, sha) in CUDA_LIBS.items()):
+                    os.replace(new, target)
+                    return True
+            finally:
+                shutil.rmtree(new, ignore_errors=True)
+        except OSError:
+            continue
+    return False
+
+
+def receive_preview(path, sha):
+    """Opt-in developer build before publication. Never run a partial or unpinned upload."""
+    folder = read(os.path.join(ROOT, "cuda.json"), {})["folder"]
+    deadline = time.monotonic() + 90
+    while time.monotonic() < deadline:
+        meta = read(os.path.join(folder, "preview.json"), {})
+        if meta.get("sha256") == sha:
+            break
+        time.sleep(0.25)
+    else:
+        raise RuntimeError("preview unavailable")
+    count = meta.get("chunks", 0)
+    if not 1 <= count <= 16:
+        raise RuntimeError("preview unavailable")
+    with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+        archive = os.path.join(tmp, "archive")
+        with open(archive, "xb") as out:
+            for i in range(count):
+                with open(os.path.join(folder, f"preview{i}"), "rb") as chunk:
+                    out.write(chunk.read(8 << 20))
+        if not verified(archive, sha):
+            raise RuntimeError("preview checksum mismatch")
+        os.replace(archive, path)
+
+
+def unpack(component, home, repo, release, name, sha, stats):
+    """Only a complete, pinned archive can enter a fresh installation."""
+    if os.path.isdir(home):
+        stats[component] = {"source": "machine"}
+        return
+    if not re.fullmatch(r"[0-9a-f]{64}", sha):
+        raise ValueError("invalid engine checksum")
+    path = os.path.join(ROOT, name)
+    start = time.monotonic()
+    if release == "local":
+        receive_preview(path, sha)
+    else:
+        fetch(f"https://github.com/{repo}/releases/download/{release}/{name}", path, sha)
+    received = time.monotonic()
+    entry = dict(source="preview" if release == "local" else "archive",
+                 archive_bytes=os.path.getsize(path), fetch_seconds=round(received - start, 3))
+    stats[component] = entry
+    new = tempfile.mkdtemp(dir=ROOT)
+    try:
+        with tarfile.open(path) as t:
+            t.extractall(new, filter="data")
+        if component == "engine" and not any("llama-server" in files for _, _, files in os.walk(new)):
+            raise RuntimeError("llama-server is missing")
         os.replace(new, home)
+    finally:
+        shutil.rmtree(new, ignore_errors=True)
+        with contextlib.suppress(OSError):
+            os.remove(path)
+    entry["extract_seconds"] = round(time.monotonic() - received, 3)
+
+
+def runtime(stats):
+    name, sha = BUILDS["gpu"][1]
+    folder = os.path.join(ROOT, "cudart-" + sha)
+    start = time.monotonic()
+    if sha == CUDA_LIBS_ARCHIVE and not os.path.isdir(folder) and local_cuda(folder):
+        stats["runtime"] = dict(source="system", verify_seconds=round(time.monotonic() - start, 3))
+        return [folder]
+    unpack("runtime", folder, "ggml-org/llama.cpp", TAG, name % TAG, sha, stats)
+    return [d for d, _, files in os.walk(folder) if "libcudart.so.12" in files]
+
+
+def install(kind, stats):
+    if kind in NATIVE:
+        release, name, sha = NATIVE[kind]
+        repo = "Epimete0/luntria"
+        home = os.path.join(ROOT, "native-" + sha)
+    else:
+        release, repo = TAG, "ggml-org/llama.cpp"
+        name, sha = BUILDS[kind][0]
+        name = name % TAG
+        home = os.path.join(ROOT, "llama-%s-%s" % (TAG, kind))
+    stats["build"] = name
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        cuda = pool.submit(runtime, stats) if kind != "cpu" else None
+        unpack("engine", home, repo, release, name, sha, stats)
+        extra = cuda.result() if cuda else []
     found = [d for d, _, files in os.walk(home) if "llama-server" in files]
     if not found:
         raise RuntimeError("llama-server is missing")
     libs = sorted({d for d, _, files in os.walk(home) if any(".so" in f for f in files)})
-    return found[0], libs
+    return found[0], extra + libs
 
 
 def make_room(folder, need):
@@ -1024,60 +1154,61 @@ def gpu_active(paths):
     return True
 
 
-def work():
-    model = read(os.path.join(ROOT, "model.json"), None)
-    base = {"model": model["id"], "load_id": model.get("load_id")}
-    started = time.monotonic()
-    server_process = None
-    try:
-        kind = hardware(model)
-        box = {}
-
-        def installer():
-            try:
-                box["ok"] = install(kind)
-            except Exception as e:
-                box["error"] = e
-        t = threading.Thread(target=installer)
-        t.start()
+def prepare_weights(model, base, parts):
+    write(STATE, dict(base, stage="downloading", progress=0))
+    files, paths = pieces(model), model_paths(model)
+    folder = os.path.dirname(paths[0])
+    if not all(map(os.path.exists, paths)):
+        make_room(folder, model.get("gigabytes", 0) * 1e9)
+    drive = drive_files(model)
+    to_save = []
+    if model.get("drive"):
+        base["drive"] = "reading" if drive else "unavailable"
         write(STATE, dict(base, stage="downloading", progress=0))
-        files, paths = pieces(model), model_paths(model)
-        folder = os.path.dirname(paths[0])
-        if not all(map(os.path.exists, paths)):
-            make_room(folder, model.get("gigabytes", 0) * 1e9)
-        drive = drive_files(model)
-        to_save = []
-        if model.get("drive"):
-            base["drive"] = "reading" if drive else "unavailable"
-            write(STATE, dict(base, stage="downloading", progress=0))
-        restored, invalid = 0, False
-        for i, (p, path) in enumerate(zip(files, paths)):
-            if drive and not os.path.exists(path) and os.path.exists(drive[i]):
-                if verified_copy(drive[i], path, p["sha256"]):
-                    record_verified(path, p["sha256"])
-                    restored += 1
-                    continue
-                invalid = True
-            if drive:
-                base["drive"] = "failed" if invalid else None
-                write(STATE, dict(base, stage="downloading", progress=i / len(files)))
-            fetch("https://huggingface.co/%s/resolve/%s/%s" % (model["repo"], model["revision"], p["file"]), path,
-                  p["sha256"], dict(base, stage="downloading"), i, len(files))
-            if drive and not os.path.exists(drive[i]):
-                to_save.append((path, drive[i], p["sha256"]))
+    restored, invalid = 0, False
+    for i, (p, path) in enumerate(zip(files, paths)):
+        part_start = time.monotonic()
+        if drive and not os.path.exists(path) and os.path.exists(drive[i]):
+            if verified_copy(drive[i], path, p["sha256"]):
+                record_verified(path, p["sha256"])
+                restored += 1
+                parts.append(dict(source="drive", seconds=round(time.monotonic() - part_start, 3)))
+                continue
+            invalid = True
         if drive:
-            base["drive"] = "restored" if restored == len(files) else "saving" if to_save else "saved"
-            if invalid:
-                base["drive"] = "failed"
-        t.join()
-        if "error" in box:
-            raise box["error"]
-        downloaded = time.monotonic()
-        base["download_seconds"] = round(downloaded - started, 2)
+            base["drive"] = "failed" if invalid else None
+            write(STATE, dict(base, stage="downloading", progress=i / len(files)))
+        source = fetch("https://huggingface.co/%s/resolve/%s/%s" % (model["repo"], model["revision"], p["file"]), path,
+                       p["sha256"], dict(base, stage="downloading"), i, len(files))
+        parts.append(dict(source=source or "unknown", seconds=round(time.monotonic() - part_start, 3)))
+        if drive and not os.path.exists(drive[i]):
+            to_save.append((path, drive[i], p["sha256"]))
+    if drive:
+        base["drive"] = "restored" if restored == len(files) else "saving" if to_save else "saved"
+        if invalid:
+            base["drive"] = "failed"
+    return paths, to_save, invalid
+
+
+def stop_server(server_process):
+    if server_process is not None and server_process.poll() is None:
+        with contextlib.suppress(OSError):
+            server_process.terminate()
+            try:
+                server_process.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                server_process.kill()
+                server_process.wait()
+
+
+def launch(model, base, paths, kind, installed, slot, native, deadline):
+    """A native failure must release the port and GPU before retrying with the original projector."""
+    home, libs = installed
+    server_process = None
+    downloaded = time.monotonic()
+    try:
         write(STATE, dict(base, stage="loading"))
-        home, libs = box["ok"]
         env = dict(os.environ, LD_LIBRARY_PATH=":".join(libs + [NVIDIA_LIB, os.environ.get("LD_LIBRARY_PATH", "")]))
-        slot = read(os.path.join(ROOT, "cuda.json"), None) if kind == "gpu" else None
         if slot:
             try:
                 base["cuda_source"] = restore_cuda(slot["folder"])
@@ -1094,7 +1225,6 @@ def work():
             available = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1
             cmd += ["-t", str(min(4, available)), "-tb", str(min(4, available)), "--poll", "0"]
         weights, eyes = (paths[:-1], paths[-1:]) if model.get("eyes") else (paths, [])
-        deadline = time.monotonic() + 900
         while True:
             with open(LOG, "wb") as log:
                 p = server_process = subprocess.Popen(cmd + (["--image-max-tokens", str(PHOTO_TOKENS), "--mmproj"] + eyes if eyes else []), env=env,
@@ -1110,12 +1240,18 @@ def work():
                 if not eyes:
                     break
                 # The program asks for the memory of a photo when the first one comes. Better to know it now.
-                with contextlib.suppress(RuntimeError):
+                probe = time.monotonic()
+                try:
                     warm(p, kind == "gpu", photo=True)
                     break
+                except RuntimeError:
+                    if native:
+                        raise
+                finally:
+                    base["vision_seconds"] = round(time.monotonic() - probe, 2)
                 p.kill()
                 p.wait()
-            elif not eyes:
+            elif native or not eyes:
                 raise RuntimeError("the model did not load: " + tail(LOG))
             eyes = []  # a model that only reads is worth more than none
         base["sees"] = bool(eyes)
@@ -1127,12 +1263,69 @@ def work():
             raise RuntimeError("could not confirm that the model is using the GPU")
         beat()
         base.update(stage="ready", warm_seconds=round(time.monotonic() - loaded, 2), cuda_pending=bool(slot))
+        return server_process, slot
+    except BaseException:
+        stop_server(server_process)
+        raise
+
+
+def work():
+    model = read(os.path.join(ROOT, "model.json"), None)
+    base = {"model": model["id"], "load_id": model.get("load_id")}
+    started = time.monotonic()
+    server_process = None
+    try:
+        kind = hardware(model)
+        slot = read(os.path.join(ROOT, "cuda.json"), None) if kind == "gpu" else None
+        cap = (slot or {}).get("native")
+        if cap and cap not in NATIVE:
+            cap, slot = None, slot.get("standard")
+        attempts, parts = [], []
+
+        def installer(target):
+            stats = {}
+            attempts.append(stats)
+            begin = time.monotonic()
+            try:
+                return install(target, stats)
+            finally:
+                stats["seconds"] = round(time.monotonic() - begin, 3)
+
+        # Only the installer runs concurrently. Never retry a corrupt or failed model as an engine failure.
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            task = pool.submit(installer, cap or kind)
+            weights_start = time.monotonic()
+            paths, to_save, invalid = prepare_weights(model, base, parts)
+            startup = dict(parts=parts, weights_seconds=round(time.monotonic() - weights_start, 3))
+            try:
+                installed = task.result()
+            except Exception:
+                if not cap:
+                    raise
+                startup["fallback"] = "install"
+                cap, slot = None, slot["standard"]
+                installed = installer(kind)
+        base["download_seconds"] = round(time.monotonic() - started, 2)
+        base["startup"] = dict(startup, attempts=attempts)
+        deadline = time.monotonic() + 900
+        try:
+            server_process, slot = launch(model, base, paths, kind, installed, slot, cap, deadline)
+        except (OSError, RuntimeError):
+            if not cap or time.monotonic() >= deadline:
+                raise
+            base["startup"]["fallback"] = "launch"
+            for key in ("cuda_source", "sees", "vision_seconds", "load_seconds"):
+                base.pop(key, None)
+            write(STATE, dict(base, stage="installing"))
+            installed = installer(kind)
+            server_process, slot = launch(model, base, paths, kind, installed, slot["standard"], None, deadline)
+        base["startup"]["ready_seconds"] = round(time.monotonic() - started, 3)
         write(STATE, base)
         if slot:
             digest = pack_cuda(slot["folder"])
             base["cuda_pending"] = False
             if digest:
-                base["cuda"] = dict(slot, sha256=digest)
+                base["cuda"] = dict(key=slot["key"], folder=slot["folder"], sha256=digest)
             with contextlib.suppress(OSError):
                 write(STATE, base)
         if to_save:
@@ -1140,13 +1333,7 @@ def work():
             with contextlib.suppress(OSError):
                 write(STATE, base)
     except Exception as e:
-        if server_process is not None and server_process.poll() is None:
-            with contextlib.suppress(OSError):
-                server_process.terminate()
-                try:
-                    server_process.wait(timeout=3)
-                except subprocess.TimeoutExpired:
-                    server_process.kill()
+        stop_server(server_process)
         write(STATE, dict(base, stage="failed", detail=str(e)[:500]))
 
 
@@ -1243,8 +1430,8 @@ def blank(side):
 def warm(server, gpu=True, photo=False):
     """One short answer before saying "ready".
 
-    The first answer of each model makes the graphics card compile its code: 39 s to 2 min on
-    a T4. Better while the app says so than after the user has asked something.
+    First use may trigger driver JIT for some kernels. Exercise the actual chat path
+    before reporting readiness, even with a native build or a restored CUDA cache.
     """
     box = {}
 
