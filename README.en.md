@@ -1,40 +1,65 @@
 <p align="center">
-  <img src="docs/images/luntria.png" width="100%" alt="Luntria · A sea otter astronaut holding the moon">
+  <img src="docs/images/luntria.png" width="680" alt="Luntria · An astronaut otter holding the moon">
 </p>
 
 <p align="center">
-  <strong>Use your Google Colab GPU from your desktop.</strong><br>
-  Chat with open models, ask questions about photos and turn a picture into a 3D mesh.
+  <strong>Run AI models from your desktop with the GPU in your Google Colab account.</strong><br>
+  Ask questions about files, analyze images or turn a photo into a 3D mesh.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_x64-setup.exe">Windows x64</a> · <a href="https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_amd64.deb">Linux .deb</a> · <a href="https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_amd64.AppImage">Linux AppImage</a><br>
-  <a href="README.md">Español</a> · <a href="#getting-started">Download</a> · <a href="#a-t4-in-practice">T4 results</a> · <a href="docs/USO.md">User guide (ES)</a> · <a href="docs/PLAN.md">Roadmap (ES)</a>
+  <strong>Stable release 0.1.7</strong> · <a href="https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_x64-setup.exe">Windows x64</a> · <a href="https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_amd64.deb">Linux .deb</a> · <a href="https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_amd64.AppImage">Linux AppImage</a><br>
+  <a href="README.md">Español</a> · <a href="#what-you-can-do">Examples</a> · <a href="#how-luntria-is-changing">What's new</a> · <a href="#getting-started">Installation</a> · <a href="docs/USO.md">User guide (ES)</a>
 </p>
 
-<p align="center">
-  <img alt="Version 0.1.7" src="https://img.shields.io/badge/version-0.1.7-146963">
-  <img alt="Windows and Linux" src="https://img.shields.io/badge/desktop-Windows%20%7C%20Linux-1f4768">
-  <img alt="Tested on a Tesla T4" src="https://img.shields.io/badge/Colab-Tesla%20T4-e59a36">
-  <a href="LICENSE"><img alt="Apache 2.0 license" src="https://img.shields.io/badge/license-Apache%202.0-33455d"></a>
-</p>
+**Luntria is an [open-source](LICENSE) desktop app for Windows and Linux.** You can work with a model that won't fit on your PC. Colab downloads and runs the model. From your desktop, you choose the GPU, check the usage estimate and decide when to shut it down. Your conversations remain available after shutdown.
 
-Pick a GPU, a model and a time limit. Luntria sets up the runtime, estimates your usage and schedules shutdown on the runtime itself. You can read your saved chats with the GPU off.
+**Preview of the new interface** · These screenshots show the development build with sample data. The [stable 0.1.7 release](https://github.com/Epimete0/luntria/releases/tag/v0.1.7) still uses [this layout](docs/images/chat-en.png).
 
-![Luntria answering a question about an attached picture with the time remaining in the session visible](docs/images/chat-en.png)
-
-*Screenshots show the desktop interface with sample data. Measurements from a live Colab session are listed below.*
+[![Qwen3.5 9B describes Orbi and suggests alt text. The T4, time remaining and power-off button appear above the chat.](docs/images/preview-chat-en.png)](docs/images/preview-chat-en.png)
 
 ## What you can do
 
-- **Chat with your files.** Drop in photos, source code, CSVs or text-based PDFs. Attach up to eight files per message. Look for “Sees photos” when choosing a vision model.
-- **Switch models on the same GPU.** Try Qwen3.5 9B on a T4 or find a GGUF on Hugging Face. Review its estimated memory use and license before loading.
-- **Keep long conversations going.** As you approach the context limit, the model summarizes older turns. Your computer keeps the full conversation.
-- **Build a 3D mesh.** The Photo to STL plugin takes over the GPU from the chat model. Choose the height, rotate the result and check the warnings before printing.
+| If you have… | Try this in Luntria |
+| --- | --- |
+| A text-based PDF report | Drop it into the chat and ask “Which decisions were made and what still needs to be done?” |
+| A screenshot | Pick a model marked **Sees photos** and ask “What does this error mean and what should I check first?” |
+| Source code and a sample file | Attach both and ask “Why does the first row of my CSV disappear? Suggest a test for this.” |
+| A photo of an object | Open **Photo to STL**, set the height and generate a mesh. Rotate it, check the dimensions and review the warnings before printing. |
 
-| Choose a GPU and a time limit | Inspect the mesh and its dimensions |
+Attach up to eight files per message. Pick a model from the catalog or search for a **compatible GGUF on Hugging Face**. Check its license and memory requirements. You can switch models on the same GPU if it has enough memory. Photo to STL takes over the GPU from the chat model while it runs.
+
+| Draft a message before powering on | Inspect the mesh before printing |
 | :---: | :---: |
-| [![GPU and model picker with estimated costs](docs/images/gpu-en.png)](docs/images/gpu-en.png) | [![STL viewer showing an 80 mm tall dinosaur](docs/images/stl-en.png)](docs/images/stl-en.png) |
+| [![Home screen with Qwen3.5 9B, a T4, a one-hour limit and estimated usage](docs/images/preview-gpu-en.png)](docs/images/preview-gpu-en.png) | [![Dark mode 3D viewer showing an 80 mm tall dinosaur and its volume](docs/images/preview-stl-en.png)](docs/images/preview-stl-en.png) |
+
+## How Luntria is changing
+
+**Available in 0.1.7.** Ask questions about documents and photos, search chats, export them as JSON and read them with Colab off. When a conversation approaches the model's context limit, Luntria summarizes older messages and keeps the full history on your computer.
+
+**In development.** The new home screen brings your draft, model, GPU and time limit together. Select the model name to compare speed, balance and power profiles. You can review usage from the sidebar and switch between light and dark themes.
+
+<details>
+<summary>Preview the new Colab setup and model picker</summary>
+
+| Connect your account before starting a runtime | Compare models, memory and licenses |
+| :---: | :---: |
+| [![Two-step Google Colab setup with a desktop client](docs/images/preview-connect-en.png)](docs/images/preview-connect-en.png) | [![Model profiles, vision support and Hugging Face search](docs/images/preview-models-en.png)](docs/images/preview-models-en.png) |
+
+</details>
+
+### How long startup takes
+
+We measured two experimental improvements with **Qwen3.5 9B and vision**. The 0.1.7 installers still use the standard engine and download method.
+
+| Live Colab test | Standard | Experimental | Reduction |
+| --- | ---: | ---: | ---: |
+| [T4 from power-on to chat ready](https://github.com/Epimete0/luntria/blob/dca2f06e664b8b182cb8a7cf88f4bb850723eaf6/docs/MOTOR.md#comparación-en-dos-t4-reales), cold CUDA cache | 7 min 14 s | 2 min 41 s | **62.8%** |
+| [CPU download and verification of the model and vision projector](https://github.com/Epimete0/luntria/blob/dca2f06e664b8b182cb8a7cf88f4bb850723eaf6/docs/DESCARGAS.md#comparación-con-archivos-completos-en-cpu-de-colab) | 87.67 s | 71.92 s | **18.0%** |
+
+The precompiled engine reduced load time on the T4. On CPU, downloading the model and vision projector together cut the wait. These were separate tests with one run per method. The savings cannot be added together. Startup in under a minute remains a goal.
+
+[0.1.7 vision test on a T4](#a-t4-in-practice) · [Experimental code](https://github.com/Epimete0/luntria/tree/dev/arranque-optimizado) · [Roadmap (ES)](docs/PLAN.md)
 
 ## Getting started
 
@@ -77,7 +102,7 @@ Select a T4 if available, pick Qwen3.5 9B and check the estimate before powering
 
 ## A T4 in practice
 
-In one live Colab session, **Qwen3.5 9B** answered five image questions from the Windows CLI. It identified a cat, located a spoon, counted launch towers, read a screenshot and distinguished two photos in order. It described a reddish cup as brown.
+In a live Colab session with version 0.1.7, **Qwen3.5 9B** answered five image questions from the Windows CLI. It identified a cat, located a spoon, counted launch towers, read a screenshot and distinguished two photos in order. It described a reddish cup as brown.
 
 | Measurement | Result |
 | --- | ---: |
@@ -108,7 +133,7 @@ Luntria requests only the Colab permission and connects to your runtime without 
 
 ## What's next
 
-- Measure CUDA cache reuse on a second T4.
+- Repeat the startup and download tests with more models and GPUs.
 - Test vision with more than 16,384 tokens of context.
 - Add a local OpenAI-compatible API and MCP tools.
 

@@ -1,40 +1,65 @@
 <p align="center">
-  <img src="docs/images/luntria.png" width="100%" alt="Luntria · Una nutria astronauta sostiene la luna">
+  <img src="docs/images/luntria.png" width="680" alt="Luntria · Una nutria astronauta sostiene la luna">
 </p>
 
 <p align="center">
-  <strong>Usa la GPU de tu cuenta de Google Colab desde el escritorio.</strong><br>
-  Conversa con modelos abiertos, analiza fotos y convierte objetos en piezas 3D.
+  <strong>Ejecuta modelos de IA desde tu escritorio con la GPU de tu cuenta de Google Colab.</strong><br>
+  Pregunta por tus archivos, analiza imágenes o convierte una foto en una pieza 3D.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_x64-setup.exe">Windows x64</a> · <a href="https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_amd64.deb">Linux .deb</a> · <a href="https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_amd64.AppImage">Linux AppImage</a><br>
-  <a href="README.en.md">English</a> · <a href="#primeros-pasos">Descargar</a> · <a href="#prueba-en-una-t4">Prueba en una T4</a> · <a href="docs/USO.md">Guía de uso</a> · <a href="docs/PLAN.md">Plan</a>
+  <strong>Descarga estable 0.1.7</strong> · <a href="https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_x64-setup.exe">Windows x64</a> · <a href="https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_amd64.deb">Linux .deb</a> · <a href="https://github.com/Epimete0/luntria/releases/download/v0.1.7/Luntria_0.1.7_amd64.AppImage">Linux AppImage</a><br>
+  <a href="README.en.md">English</a> · <a href="#qué-puedes-hacer">Ejemplos</a> · <a href="#cómo-evoluciona-luntria">Novedades</a> · <a href="#primeros-pasos">Instalación</a> · <a href="docs/USO.md">Guía de uso</a>
 </p>
 
-<p align="center">
-  <img alt="Versión 0.1.7" src="https://img.shields.io/badge/versi%C3%B3n-0.1.7-146963">
-  <img alt="Windows y Linux" src="https://img.shields.io/badge/escritorio-Windows%20%7C%20Linux-1f4768">
-  <img alt="Prueba real con Tesla T4" src="https://img.shields.io/badge/Colab-Tesla%20T4-e59a36">
-  <a href="LICENSE"><img alt="Licencia Apache 2.0" src="https://img.shields.io/badge/licencia-Apache%202.0-33455d"></a>
-</p>
+**Luntria es una aplicación de [código abierto](LICENSE) para Windows y Linux.** Puedes trabajar con un modelo que no cabe en tu PC. El modelo se descarga y se ejecuta en Colab. En tu equipo eliges la gráfica, revisas el gasto estimado y decides cuándo apagarla. Tus conversaciones siguen disponibles después del apagado.
 
-Elige una gráfica, un modelo y un límite de tiempo. Luntria prepara la máquina, muestra el gasto estimado y programa el apagado en la propia máquina. Puedes volver a leer tus chats cuando la GPU esté apagada.
+**Vista previa de la nueva interfaz** · Las capturas muestran la aplicación en desarrollo con datos de demostración. La [versión estable 0.1.7](https://github.com/Epimete0/luntria/releases/tag/v0.1.7) conserva [este diseño](docs/images/chat-es.png).
 
-![Chat de Luntria con una imagen adjunta, un ejemplo de texto alternativo y el tiempo de sesión restante](docs/images/chat-es.png)
-
-*Capturas de la interfaz con datos de demostración. Las mediciones de Colab se detallan más abajo.*
+[![Chat con Qwen3.5 9B que describe a Orbi y propone un texto alternativo. Arriba se ven la T4, el tiempo restante y el botón Apagar.](docs/images/preview-chat-es.png)](docs/images/preview-chat-es.png)
 
 ## Qué puedes hacer
 
-- **Conversar con tus archivos.** Arrastra fotos, código, CSV o PDF con texto. Admite hasta ocho adjuntos por mensaje. Para las fotos, elige un modelo que indique «Ve fotos».
-- **Cambiar de modelo sin cambiar de GPU.** Prueba Qwen3.5 9B en una T4 o busca un GGUF en Hugging Face. Revisa la memoria estimada y la licencia antes de cargarlo.
-- **Seguir un chat largo.** El modelo resume los mensajes antiguos cuando se acerca al límite de contexto. El historial completo se conserva en tu equipo.
-- **Preparar una pieza 3D.** El plugin Foto a STL usa la GPU en lugar del modelo de chat. Elige el alto de la pieza, revisa la malla y comprueba los avisos antes de imprimir.
+| Si tienes… | Prueba esto en Luntria |
+| --- | --- |
+| Un informe en PDF con texto | Arrástralo al chat y pregunta «¿Qué decisiones se tomaron y qué tareas quedaron pendientes?». |
+| Una captura de pantalla | Elige un modelo que indique **Ve fotos** y pregunta «¿Qué significa este error y qué debería revisar primero?». |
+| Código y un archivo de ejemplo | Adjunta ambos y pide «Encuentra por qué se pierde la primera fila del CSV y propón una prueba». |
+| Una foto de un objeto | Abre **Foto a STL**, elige la altura y genera una malla. Gírala, comprueba las medidas y revisa los avisos antes de imprimir. |
 
-| Elige la gráfica y limita el tiempo | Gira la pieza y revisa sus medidas |
+Puedes adjuntar hasta ocho archivos por mensaje. Si quieres probar otro modelo, elige uno del catálogo o busca un **GGUF compatible en Hugging Face**. Comprueba su licencia y cuánta memoria necesita. Puedes cambiar de modelo en la misma GPU si tiene memoria suficiente. Foto a STL sustituye al modelo del chat mientras usa la gráfica.
+
+| Prepara el mensaje antes de encender | Revisa la pieza antes de imprimir |
 | :---: | :---: |
-| [![Selector de gráfica y modelo con estimación de gasto](docs/images/gpu-es.png)](docs/images/gpu-es.png) | [![Visor 3D con un dinosaurio de 80 mm de alto](docs/images/stl-es.png)](docs/images/stl-es.png) |
+| [![Inicio con Qwen3.5 9B, T4, límite de una hora y gasto estimado](docs/images/preview-gpu-es.png)](docs/images/preview-gpu-es.png) | [![Visor 3D en modo oscuro con un dinosaurio de 80 mm de alto y su volumen](docs/images/preview-stl-es.png)](docs/images/preview-stl-es.png) |
+
+## Cómo evoluciona Luntria
+
+**Disponible en la 0.1.7.** Puedes conversar sobre documentos y fotos, buscar chats, exportarlos en JSON y volver a leerlos sin encender Colab. Cuando una conversación se acerca al límite del modelo, Luntria resume los mensajes antiguos y conserva el historial completo en tu equipo.
+
+**En desarrollo.** La nueva pantalla de inicio reúne el mensaje, el modelo, la gráfica y el límite de tiempo. Al pulsar el nombre del modelo puedes comparar los perfiles de rapidez, equilibrio y potencia. La barra lateral da acceso al historial de consumo y al cambio entre tema claro y oscuro.
+
+<details>
+<summary>Ver la nueva conexión a Colab y el selector de modelos</summary>
+
+| Conecta tu cuenta sin encender una máquina | Compara modelos, memoria y licencia |
+| :---: | :---: |
+| [![Conexión a Google Colab en dos pasos con un cliente de escritorio](docs/images/preview-connect-es.png)](docs/images/preview-connect-es.png) | [![Perfiles de modelo, compatibilidad con fotos y búsqueda en Hugging Face](docs/images/preview-models-es.png)](docs/images/preview-models-es.png) |
+
+</details>
+
+### Cuánto tarda en arrancar
+
+Con **Qwen3.5 9B y visión** medimos dos mejoras experimentales. Los instaladores de la 0.1.7 todavía usan el motor y la descarga habituales.
+
+| Prueba real en Colab | Método habitual | Experimental | Reducción |
+| --- | ---: | ---: | ---: |
+| [T4 desde el encendido hasta poder conversar](https://github.com/Epimete0/luntria/blob/dca2f06e664b8b182cb8a7cf88f4bb850723eaf6/docs/MOTOR.md#comparación-en-dos-t4-reales), sin caché CUDA | 7 min 14 s | 2 min 41 s | **62,8 %** |
+| [CPU para descargar y verificar el modelo y el proyector](https://github.com/Epimete0/luntria/blob/dca2f06e664b8b182cb8a7cf88f4bb850723eaf6/docs/DESCARGAS.md#comparación-con-archivos-completos-en-cpu-de-colab) | 87,67 s | 71,92 s | **18,0 %** |
+
+El motor precompilado acortó la carga en la T4. En CPU, descargar a la vez el modelo y el archivo que le permite interpretar imágenes redujo la espera. Son ensayos distintos, con una muestra por método. Los ahorros no se suman. El objetivo de arrancar en menos de un minuto sigue abierto.
+
+[Prueba de visión en una T4 con la 0.1.7](#prueba-en-una-t4) · [Código experimental](https://github.com/Epimete0/luntria/tree/dev/arranque-optimizado) · [Plan del proyecto](docs/PLAN.md)
 
 ## Primeros pasos
 
@@ -77,7 +102,7 @@ Selecciona la T4 si está disponible, elige Qwen3.5 9B y revisa la estimación a
 
 ## Prueba en una T4
 
-En una sesión real de Colab, **Qwen3.5 9B** respondió cinco preguntas con imágenes desde el comando de Windows. Reconoció un gato, situó una cuchara, contó las torres de una plataforma de lanzamiento, leyó una captura y distinguió dos fotos juntas. Describió una taza rojiza como marrón.
+En una sesión de Colab con la versión 0.1.7, **Qwen3.5 9B** respondió cinco preguntas con imágenes desde el comando de Windows. Reconoció un gato, situó una cuchara, contó las torres de una plataforma de lanzamiento, leyó una captura y distinguió dos fotos juntas. Describió una taza rojiza como marrón.
 
 | Medición | Resultado |
 | --- | ---: |
@@ -108,7 +133,7 @@ Luntria pide solo el permiso de Colab y se comunica con la máquina sin un túne
 
 ## Próximos pasos
 
-- Medir cuánto se ahorra al reutilizar la caché CUDA en otra T4.
+- Repetir las pruebas de arranque y descarga con más modelos y gráficas.
 - Probar más de 16.384 tokens de contexto con visión.
 - Ofrecer una API local compatible con OpenAI y herramientas MCP.
 
